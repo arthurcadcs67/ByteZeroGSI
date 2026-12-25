@@ -123,11 +123,14 @@ generateOta() {
     echo
 }
 
+--git-lfs
+
 START=$(date +%s)
 
 initRepos
 syncRepos
 applyPatches
+bytezero
 setupEnv
 buildTrebleApp
 [ ! -z "$BUILD_VARIANT" ] && buildVariant "$BUILD_VARIANT" || buildVariants
