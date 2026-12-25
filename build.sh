@@ -123,6 +123,48 @@ generateOta() {
     echo
 }
 
+bytezero() {
+    echo "--> Adding ByteZero apps"
+    mkdir -p device/phh/treble/bytezero
+    mkdir -p $BUILD_ROOT/device-utilities/device-apps
+
+    # Baixa os 3
+    curl -L -o $BUILD_ROOT/device-utilities/device-apps/microg.apk $(curl -s https://api.github.com/repos/microg/GmsCore/releases/latest | jq -r '.assets[] | select(.name | contains("com.google.android.gms")) | .browser_download_url' | head -1)
+    curl -L -o $BUILD_ROOT/device-utilities/device-apps/vending.apk $(curl -s https://api.github.com/repos/microg/GmsCore/releases/latest | jq -r '.assets[] | select(.name | contains("com.android.vending")) | .browser_download_url' | head -1)
+    curl -L -o $BUILD_ROOT/device-utilities/device-apps/cromite.apk $(curl -s https://api.github.com/repos/uazo/cromite/releases/latest | jq -r '.assets[] | select(.name=="arm64_ChromePublic.apk") | .browser_download_url')
+
+    cp $BUILD_ROOT/device-utilities/device-apps/microg.apk device/phh/treble/bytezero/
+    cp $BUILD_ROOT/device-utilities/device-apps/vending.apk device/phh/treble/bytezero/
+    cp $BUILD_ROOT/device-utilities/device-apps/cromite.apk device/phh/treble/bytezero/
+    cp $BUILD_ROOT/device-utilities/bootanimation.zip device/phh/treble/bootanimation.zip
+
+    cat > device/phh/treble/bytezero/privapp-permissions-bytezero.xml <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<permissions>
+    <privapp-permissions package="com.google.android.gms">
+        <permission name="android.permission.INSTALL_LOCATION_PROVIDER"/>
+        <permission name="android.permission.ACCESS_COARSE_LOCATION"/>
+        <permission name="android.permission.ACCESS_FINE_LOCATION"/>
+        <permission name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
+        <permission name="android.permission.FAKE_PACKAGE_SIGNATURE"/>
+    </privapp-permissions>
+    <privapp-permissions package="com.android.vending">
+        <permission name="android.permission.FAKE_PACKAGE_SIGNATURE"/>
+    </privapp-permissions>
+</permissions>
+EOF
+
+    cat >> device/phh/treble/aosp.mk <<'EOF'
+PRODUCT_COPY_FILES += \
+    device/phh/treble/bootanimation.zip:$(TARGET_COPY_OUT_PRODUCT)/media/bootanimation.zip \
+    device/phh/treble/bytezero/microg.apk:$(TARGET_COPY_OUT_PRODUCT)/priv-app/microG/microG.apk \
+    device/phh/treble/bytezero/vending.apk:$(TARGET_COPY_OUT_PRODUCT)/priv-app/FakeStore/FakeStore.apk \
+    device/phh/treble/bytezero/cromite.apk:$(TARGET_COPY_OUT_PRODUCT)/app/Cromite/Cromite.apk \
+    device/phh/treble/bytezero/privapp-permissions-bytezero.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/privapp-permissions-bytezero.xml
+EOF
+    echo
+}
+
 --git-lfs
 
 START=$(date +%s)
