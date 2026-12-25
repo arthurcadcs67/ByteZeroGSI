@@ -162,6 +162,8 @@ PRODUCT_COPY_FILES += \
     device/phh/treble/bytezero/cromite.apk:$(TARGET_COPY_OUT_PRODUCT)/app/Cromite/Cromite.apk \
     device/phh/treble/bytezero/privapp-permissions-bytezero.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/privapp-permissions-bytezero.xml
 EOF
+    echo "--> Removing Dynamic System Update"
+    sed -i '/DynamicSystemInstallationService/d' build/make/target/product/handheld_system.mk
     echo
 }
 
