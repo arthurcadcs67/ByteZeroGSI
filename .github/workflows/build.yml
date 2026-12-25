@@ -11,11 +11,6 @@ jobs:
       contents: write
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          path: treble_aosp
-
       - name: Free disk space
         uses: easimon/maximize-build-space@master
         with:
@@ -26,6 +21,11 @@ jobs:
           remove-haskell: 'true'
           remove-codeql: 'true'
           remove-docker-images: 'true'
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          path: treble_aosp
 
       - name: Install dependencies
         run: |
@@ -40,6 +40,7 @@ jobs:
 
       - name: Remove ponces-priv signing
         run: |
+          ls -la treble_aosp
           sed -i '/ponces-priv/d' treble_aosp/build/default.xml || true
           sed -i '/sign.sh/d' treble_aosp/build.sh
           sed -i '/signed-target_files/d' treble_aosp/build.sh
