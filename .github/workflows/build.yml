@@ -1,58 +1,61 @@
-name: Build
+name: Build ByteZero AOSP
 
 on:
   workflow_dispatch:
-    inputs:
-      build_variant:
-        description: 'Build variant to test'
-        default: 'treble_arm64_bgN'
-        required: false
-        type: string
-
-concurrency:
-  group: ${{ github.workflow }}
-  cancel-in-progress: true
 
 jobs:
   build:
-    runs-on: self-hosted
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    permissions:
+      contents: write
+
     steps:
-      - name: Cleanup
-        run: |
-          ls -la ./
-          rm -rf ./* || true
-          rm -rf ./.??* || true
-          ls -la ./
-
-      - name: Setup Environment
-        run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.VENDOR_PONCES_HOST_KEY }}" >> ~/.ssh/known_hosts
-          chmod 644 ~/.ssh/known_hosts
-          git lfs install
-          git config --global user.name "Alberto Ponces"
-          git config --global user.email "ponces26@gmail.com"
-          mkdir -p ${{ github.workspace }}/aosp
-
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          path: ./aosp/treble_aosp
+          path: treble_aosp
 
-      - name: Start SSH Agent
-        uses: webfactory/ssh-agent@v0.9.0
+      - name: Free disk space
+        uses: easimon/maximize-build-space@master
         with:
-          ssh-private-key: ${{ secrets.VENDOR_PONCES_PRIV_KEY }}
+          root-reserve-mb: 5120
+          swap-size-mb: 10240
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
 
-      - name: Build ROM
-        run: ./treble_aosp/build.sh
-        env:
-          OUTPUT_DIR: ${{ github.workspace }}/output
-          BUILD_VARIANT: ${{ inputs.build_variant }}
-        working-directory: ${{ github.workspace }}/aosp
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y git-core gnupg flex bison build-essential zip curl zlib1g-dev libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev libxml2-utils xsltproc unzip fontconfig jq bc rsync libssl-dev python3 xz-utils
+          mkdir -p ~/bin
+          curl https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo
+          chmod a+x ~/bin/repo
+          echo "$HOME/bin" >> $GITHUB_PATH
+          git config --global user.name "ByteZero"
+          git config --global user.email "bytezero@github.com"
 
-      - name: Upload ROM
+      - name: Remove ponces-priv signing
+        run: |
+          sed -i '/ponces-priv/d' treble_aosp/build/default.xml || true
+          sed -i '/sign.sh/d' treble_aosp/build.sh
+          sed -i '/signed-target_files/d' treble_aosp/build.sh
+          sed -i 's|mv $OUT/system.img|cp $OUT/system.img|' treble_aosp/build.sh
+          sed -i '/generateOta/d' treble_aosp/build.sh
+
+      - name: Build ByteZero
+        run: |
+          export OUTPUT_DIR="$PWD/output"
+          export BUILD_ROOT="$PWD/treble_aosp"
+          bash treble_aosp/build.sh treble_arm64_bvN
+
+      - name: Upload
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.build_variant }}
-          path: ${{ github.workspace }}/output/*.xz
+          name: bytezero-aosp-16
+          path: output/*.img.xz
+          if-no-files-found: warn
